@@ -46,3 +46,12 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# secrets & tooling
+.env
+.env.*
+!.env.example
+supabase/.env.local
+supabase/.branches
+supabase/.temp
+node_modules/

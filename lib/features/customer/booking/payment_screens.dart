@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/di/data_providers.dart';
 import '../../../core/di/providers.dart';
@@ -158,7 +161,9 @@ class _PaymentMethodScreenState extends ConsumerState<PaymentMethodScreen> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (payment != null) {
-      context.pushReplacement('/c/pay/${widget.bookingId}/processing?p=${payment.id}');
+      final u = payment.gatewayUrl;
+      context.pushReplacement('/c/pay/${widget.bookingId}/processing?p=${payment.id}'
+          '${u == null ? '' : '&u=${Uri.encodeQueryComponent(u)}'}');
     }
   }
 }
@@ -168,9 +173,12 @@ class _PaymentMethodScreenState extends ConsumerState<PaymentMethodScreen> {
 // ---------------------------------------------------------------------------
 
 class PaymentProcessingScreen extends ConsumerStatefulWidget {
-  const PaymentProcessingScreen({super.key, required this.bookingId, required this.paymentId});
+  const PaymentProcessingScreen({super.key, required this.bookingId, required this.paymentId, this.gatewayUrl});
   final String bookingId;
   final String paymentId;
+
+  /// Set when a real gateway is configured; null means the offline simulator.
+  final String? gatewayUrl;
 
   @override
   ConsumerState<PaymentProcessingScreen> createState() => _PaymentProcessingScreenState();
@@ -178,6 +186,60 @@ class PaymentProcessingScreen extends ConsumerStatefulWidget {
 
 class _PaymentProcessingScreenState extends ConsumerState<PaymentProcessingScreen> {
   bool _busy = false;
+  Timer? _poll;
+  bool _opened = false;
+
+  bool get _real => widget.gatewayUrl != null;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_real) {
+      // The server is the only source of truth: poll until it reports a final transaction state.
+      _poll = Timer.periodic(const Duration(seconds: 3), (_) => _check());
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openGateway());
+    }
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _openGateway() async {
+    final url = Uri.tryParse(widget.gatewayUrl ?? '');
+    if (url == null) return;
+    final ok = await launchUrl(url, mode: LaunchMode.externalApplication);
+    if (!mounted) return;
+    setState(() => _opened = ok);
+    if (!ok) showAppSnack(context, 'Could not open the payment page. Tap "Open payment page" to try again.');
+  }
+
+  Future<void> _check() async {
+    if (!mounted || _busy) return;
+    try {
+      final p = await ref.read(paymentRepositoryProvider).getPayment(widget.paymentId);
+      if (!mounted) return;
+      final base = '/c/pay/${widget.bookingId}';
+      switch (p.status) {
+        case TransactionStatus.verified:
+          _poll?.cancel();
+          ref.read(dbVersionProvider.notifier).bump();
+          context.go('$base/success?p=${p.id}');
+        case TransactionStatus.failed:
+        case TransactionStatus.cancelled:
+        case TransactionStatus.timedOut:
+          _poll?.cancel();
+          ref.read(dbVersionProvider.notifier).bump();
+          context.go('$base/failure?p=${p.id}');
+        default:
+          break;
+      }
+    } catch (_) {
+      // Transient network problem: the next tick retries.
+    }
+  }
 
   Future<void> _run(GatewayOutcome outcome) async {
     setState(() => _busy = true);
@@ -220,7 +282,7 @@ class _PaymentProcessingScreenState extends ConsumerState<PaymentProcessingScree
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 Text(
-                  _busy ? 'Verifying your payment…' : 'Gateway (simulated)',
+                  _busy ? 'Verifying your payment…' : (_real ? 'Waiting for your payment' : 'Gateway (simulated)'),
                   textAlign: TextAlign.center,
                   style: text.headlineSmall,
                 ),
@@ -231,34 +293,59 @@ class _PaymentProcessingScreenState extends ConsumerState<PaymentProcessingScree
                   style: text.bodyMedium,
                 ),
                 const SizedBox(height: AppSpacing.xl),
-                const Notice(
-                  text: 'Demo only. In production this step opens the SSLCommerz hosted page, '
-                      'and the result is verified by the server. Choose an outcome to simulate.',
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                AppButton(
-                  label: 'Simulate successful payment',
-                  loading: _busy,
-                  onPressed: _busy ? null : () => _run(GatewayOutcome.success),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                AppButton(
-                  label: 'Simulate failed payment',
-                  kind: AppButtonKind.secondary,
-                  onPressed: _busy ? null : () => _run(GatewayOutcome.failure),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                AppButton(
-                  label: 'Simulate cancelled by me',
-                  kind: AppButtonKind.secondary,
-                  onPressed: _busy ? null : () => _run(GatewayOutcome.cancelled),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                AppButton(
-                  label: 'Simulate timeout',
-                  kind: AppButtonKind.text,
-                  onPressed: _busy ? null : () => _run(GatewayOutcome.timeout),
-                ),
+                if (_real) ...[
+                  const Notice(
+                    text: 'Complete the payment on the secure gateway page. This screen updates by itself '
+                        'once the payment is verified. Do not pay twice.',
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  AppButton(
+                    label: _opened ? 'Open payment page again' : 'Open payment page',
+                    icon: Icons.open_in_new,
+                    onPressed: _openGateway,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  AppButton(
+                    label: 'I have paid, check now',
+                    kind: AppButtonKind.secondary,
+                    onPressed: _check,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  AppButton(
+                    label: 'Back to booking',
+                    kind: AppButtonKind.text,
+                    onPressed: () => context.go('/c/booking/${widget.bookingId}'),
+                  ),
+                ] else ...[
+                  const Notice(
+                    text: 'Demo only. In production this step opens the SSLCommerz hosted page, '
+                        'and the result is verified by the server. Choose an outcome to simulate.',
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  AppButton(
+                    label: 'Simulate successful payment',
+                    loading: _busy,
+                    onPressed: _busy ? null : () => _run(GatewayOutcome.success),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  AppButton(
+                    label: 'Simulate failed payment',
+                    kind: AppButtonKind.secondary,
+                    onPressed: _busy ? null : () => _run(GatewayOutcome.failure),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  AppButton(
+                    label: 'Simulate cancelled by me',
+                    kind: AppButtonKind.secondary,
+                    onPressed: _busy ? null : () => _run(GatewayOutcome.cancelled),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  AppButton(
+                    label: 'Simulate timeout',
+                    kind: AppButtonKind.text,
+                    onPressed: _busy ? null : () => _run(GatewayOutcome.timeout),
+                  ),
+                ],
               ],
             ),
           ),

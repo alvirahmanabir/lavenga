@@ -10,6 +10,7 @@ import '../../features/dev/widget_gallery_screen.dart';
 import '../../features/staff/staff.dart';
 import '../session/session.dart';
 import '../widgets/adaptive_shell.dart';
+import 'deep_links.dart';
 import 'route_guard.dart';
 
 const _customerTabs = [
@@ -76,13 +77,37 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.listen(sessionProvider, (_, __) => refresh.value++);
   ref.onDispose(refresh.dispose);
 
+  // A deep link that arrives before the user is signed in (cold start from an email or
+  // notification) is remembered and opened right after sign-in / session restore.
+  Uri? pendingLink;
+
   final router = GoRouter(
     initialLocation: '/splash',
     refreshListenable: refresh,
-    redirect: (context, state) => guardRedirect(
-      session: ref.read(sessionProvider),
-      location: state.matchedLocation,
-    ),
+    // Safety net: an external link that matched no route is translated here instead of showing an error page.
+    onException: (context, state, router) {
+      final session = ref.read(sessionProvider);
+      final target = resolveDeepLink(state.uri, role: session.role);
+      if (isExternalLink(state.uri) && (!session.ready || !session.isSignedIn)) pendingLink = state.uri;
+      router.go(target != null && session.isSignedIn ? target : '/splash');
+    },
+    redirect: (context, state) {
+      final session = ref.read(sessionProvider);
+      if (isExternalLink(state.uri)) {
+        if (!session.ready || !session.isSignedIn) {
+          pendingLink = state.uri;
+          return guardRedirect(session: session, location: '/splash') ?? '/splash';
+        }
+        return resolveDeepLink(state.uri, role: session.role);
+      }
+      final guarded = guardRedirect(session: session, location: state.matchedLocation);
+      if (pendingLink != null && session.ready && session.isSignedIn && !session.isRestricted) {
+        final target = resolveDeepLink(pendingLink!, role: session.role);
+        pendingLink = null;
+        if (target != null && target != '/splash') return target;
+      }
+      return guarded;
+    },
     routes: [
       // ---- Entry and auth ----
       GoRoute(path: '/splash', builder: (c, s) => const SplashScreen()),
@@ -136,6 +161,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (c, s) => PaymentProcessingScreen(
           bookingId: _id(s, 'bookingId'),
           paymentId: _q(s, 'p') ?? '',
+          gatewayUrl: _q(s, 'u'),
         ),
       ),
       GoRoute(

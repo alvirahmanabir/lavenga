@@ -42,3 +42,6 @@ Refunds use the gateway refund API, triggered by an admin-only function.
 Implement `AuthRepository` with Supabase Auth, `BookingRepository.createOrder` with an RPC, and
 `PaymentRepository` with the Edge Functions above. The `GatewayOutcome` type already models
 success, failure, cancelled, and pending verification.
+
+
+> Update: images use **Cloudinary** (via the `upload-image` Edge Function) instead of Supabase Storage, per project decision; Supabase stores only the URL, public id and metadata (`media_assets`).

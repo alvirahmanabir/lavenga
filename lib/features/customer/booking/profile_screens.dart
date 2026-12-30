@@ -10,6 +10,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/time_format.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/avatar_uploader.dart';
 import '../../../core/widgets/app_image.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../../../core/widgets/async_body.dart';
@@ -208,7 +209,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           child: ListView(
             padding: const EdgeInsets.all(AppSpacing.gutter),
             children: [
-              Center(child: UserAvatar(name: u.fullName, url: u.customer?.avatarUrl, radius: 40)),
+              const Center(child: AvatarUploader()),
               const SizedBox(height: AppSpacing.xl),
               AppTextField(label: 'Full name', controller: _name, validator: Validators.fullName),
               const SizedBox(height: AppSpacing.lg),

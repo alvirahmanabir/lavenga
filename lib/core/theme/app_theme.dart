@@ -63,16 +63,55 @@ abstract final class AppTheme {
         errorBorder: border(AppColors.error),
         focusedErrorBorder: border(AppColors.error, 1.5),
       ),
+      listTileTheme: const ListTileThemeData(textColor: AppColors.ink, iconColor: AppColors.ink),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.card,
         indicatorColor: AppColors.ink.withValues(alpha: 0.08),
         labelTextStyle: WidgetStatePropertyAll(textTheme.labelMedium),
       ),
+      // Root cause of the "black filter" bug: selected chips were filled with
+      // ink but kept the default (dark) label and check colours, so the text
+      // vanished. Every state now sets its own readable foreground.
       chipTheme: ChipThemeData(
         shape: const StadiumBorder(side: BorderSide(color: AppColors.line)),
         backgroundColor: AppColors.card,
         selectedColor: AppColors.ink,
-        labelStyle: textTheme.labelLarge,
+        disabledColor: AppColors.line.withValues(alpha: 0.5),
+        checkmarkColor: AppColors.paper,
+        iconTheme: const IconThemeData(size: 18),
+        labelStyle: WidgetStateTextStyle.resolveWith((states) {
+          final base = textTheme.labelLarge!;
+          if (states.contains(WidgetState.disabled)) {
+            return base.copyWith(color: AppColors.mutedText);
+          }
+          if (states.contains(WidgetState.selected)) {
+            return base.copyWith(color: AppColors.paper);
+          }
+          return base.copyWith(color: AppColors.ink);
+        }),
+        secondaryLabelStyle: textTheme.labelLarge!.copyWith(color: AppColors.paper),
+        side: const BorderSide(color: AppColors.line),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          backgroundColor: WidgetStateProperty.resolveWith((states) =>
+              states.contains(WidgetState.selected) ? AppColors.ink : AppColors.card),
+          foregroundColor: WidgetStateProperty.resolveWith((states) =>
+              states.contains(WidgetState.selected) ? AppColors.paper : AppColors.ink),
+          side: const WidgetStatePropertyAll(BorderSide(color: AppColors.line)),
+        ),
+      ),
+      dropdownMenuTheme: DropdownMenuThemeData(
+        textStyle: textTheme.bodyLarge,
+        menuStyle: const MenuStyle(
+          backgroundColor: WidgetStatePropertyAll(AppColors.card),
+          surfaceTintColor: WidgetStatePropertyAll(Colors.transparent),
+        ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: AppColors.card,
+        surfaceTintColor: Colors.transparent,
+        textStyle: textTheme.bodyLarge,
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,

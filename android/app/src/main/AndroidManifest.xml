@@ -1,4 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Network access. Without INTERNET a RELEASE build cannot reach Supabase, Cloudinary or images at all
+         (the debug/profile manifests add it automatically, which hides the problem during development). -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <!-- Android 13+ notification permission (needed once push notifications are added). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+
     <application
         android:label="lavenga"
         android:name="${applicationName}"
@@ -16,6 +23,7 @@
                  the Android process has started. This theme is visible to the user
                  while the Flutter UI initializes. After that, this theme continues
                  to determine the Window background behind the Flutter UI. -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="true"/>
             <meta-data
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
@@ -23,6 +31,22 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <!-- Deep links: lavenga://booking/<id>, lavenga://pay/<booking>/processing?p=<payment>,
+                 and the Supabase auth callback lavenga://auth-callback (confirm email / reset password). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="lavenga"/>
+            </intent-filter>
+            <!-- Verified web links from emails: https://lavenga.app/booking/<id>. Needs /.well-known/assetlinks.json
+                 on the domain (sample in docs/DEEP_LINKS.md). -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https" android:host="lavenga.app"/>
             </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.

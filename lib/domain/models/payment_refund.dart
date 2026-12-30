@@ -64,6 +64,7 @@ class Payment {
     required this.amount,
     required this.createdAt,
     this.transactions = const [],
+    this.gatewayUrl,
   });
 
   final String id;
@@ -75,13 +76,16 @@ class Payment {
   final DateTime createdAt;
   final List<PaymentTransaction> transactions;
 
+  /// Hosted checkout page, set only on the object returned by startPayment (never stored).
+  final String? gatewayUrl;
+
   PaymentTransaction? get latest => transactions.isEmpty ? null : transactions.last;
   TransactionStatus get status =>
       latest?.status ?? TransactionStatus.initiated;
   bool get isVerified => status == TransactionStatus.verified;
   Money get verifiedAmount => isVerified ? amount : Money.zero;
 
-  Payment copyWith({List<PaymentTransaction>? transactions}) => Payment(
+  Payment copyWith({List<PaymentTransaction>? transactions, String? gatewayUrl}) => Payment(
         id: id,
         bookingId: bookingId,
         bookingRef: bookingRef,
@@ -90,6 +94,7 @@ class Payment {
         amount: amount,
         createdAt: createdAt,
         transactions: transactions ?? this.transactions,
+        gatewayUrl: gatewayUrl ?? this.gatewayUrl,
       );
 
   Map<String, dynamic> toJson() => {

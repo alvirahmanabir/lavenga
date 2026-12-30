@@ -1,0 +1,62 @@
+# Supabase CLI configuration for Lavenga. `npx supabase start` uses this for local development.
+project_id = "lavenga"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 15
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[realtime]
+enabled = true
+
+[studio]
+enabled = true
+port = 54323
+
+[inbucket]
+enabled = true
+port = 54324
+
+[auth]
+enabled = true
+site_url = "lavenga://auth-callback"
+additional_redirect_urls = ["lavenga://auth-callback", "https://lavenga.app/auth-callback", "http://localhost:3000"]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+enable_signup = true
+minimum_password_length = 8
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+enable_confirmations = false   # set true when SMTP is configured, see docs/EMAIL_VERIFICATION.md
+
+[edge_runtime]
+enabled = true
+policy = "per_worker"
+
+[functions.payments-ipn]
+verify_jwt = false          # called by the gateway; trust comes from the validation API, not a JWT
+
+[functions.upload-image]
+verify_jwt = true
+
+[functions.payments-initiate]
+verify_jwt = true
+
+[functions.purge-orphans]
+verify_jwt = false          # guarded by x-cron-secret or an admin JWT inside the function
+
+[functions.admin-users]
+verify_jwt = true

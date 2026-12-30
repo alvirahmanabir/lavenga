@@ -56,6 +56,7 @@ class NotificationsScreen extends ConsumerWidget {
       'booking' || 'payment' => '$prefix/booking/$id',
       'refund' => '$prefix/refund/$id',
       'support' => '$prefix/support/$id',
+      'offer' => '/c/offers',
       _ => null,
     };
   }

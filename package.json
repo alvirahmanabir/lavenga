@@ -1,0 +1,24 @@
+{
+  "name": "lavenga",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lavenga studio booking marketplace: Flutter app + Supabase backend. This file only holds developer scripts.",
+  "scripts": {
+    "supabase:start": "supabase start",
+    "supabase:stop": "supabase stop",
+    "db:reset": "supabase db reset",
+    "db:seed:generate": "python3 tools/gen_seed.py",
+    "db:test": "bash supabase/tests/run.sh",
+    "db:test:concurrency": "bash supabase/tests/20_concurrency.sh",
+    "db:push": "supabase db push",
+    "functions:serve": "supabase functions serve --env-file supabase/.env.local",
+    "functions:deploy": "supabase functions deploy upload-image && supabase functions deploy purge-orphans && supabase functions deploy payments-initiate && supabase functions deploy admin-users && supabase functions deploy payments-ipn --no-verify-jwt",
+    "check:static": "python3 tools/static_check.py",
+    "flutter:analyze": "flutter analyze",
+    "flutter:test": "flutter test",
+    "flutter:run": "flutter run --dart-define=SUPABASE_URL=%SUPABASE_URL% --dart-define=SUPABASE_ANON_KEY=%SUPABASE_ANON_KEY%"
+  },
+  "devDependencies": {
+    "supabase": "^2.0.0"
+  }
+}
